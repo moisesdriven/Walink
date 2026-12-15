@@ -1,0 +1,35 @@
+# Despliegue detrás del Traefik que ya corre en el VPS.
+#   docker compose up -d --build
+# Para Docker Swarm (como S2), ver README: se construye la imagen y se usa `docker stack deploy`.
+services:
+  walink:
+    build: .
+    image: walink:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_PATH: /data/walink.db
+      TRUST_PROXY: "1"
+    volumes:
+      - walink-data:/data
+    networks:
+      - traefik
+    labels: &traefik-labels
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK}
+      traefik.http.routers.walink.rule: Host(`${WALINK_DOMAIN}`)
+      traefik.http.routers.walink.entrypoints: ${TRAEFIK_ENTRYPOINT}
+      traefik.http.routers.walink.tls: "true"
+      traefik.http.routers.walink.tls.certresolver: ${TRAEFIK_CERTRESOLVER}
+      traefik.http.services.walink.loadbalancer.server.port: "3000"
+    deploy:
+      replicas: 1
+      labels: *traefik-labels
+
+volumes:
+  walink-data:
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK}

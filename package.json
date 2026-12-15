@@ -1,0 +1,30 @@
+{
+  "name": "walink",
+  "version": "1.0.0",
+  "description": "Acortador de links de WhatsApp de Driven (módulo v1)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "test": "node --test",
+    "hash-password": "node scripts/hash-password.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moisesdriven/Walink.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/moisesdriven/Walink/issues"
+  },
+  "homepage": "https://github.com/moisesdriven/Walink#readme",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
