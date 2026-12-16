@@ -1,4 +1,4 @@
-{$WALINK_DOMAIN} {
+{$WALINK_DOMAIN}, www.{$WALINK_DOMAIN} {
 	encode gzip
 	reverse_proxy walink:3000
 }

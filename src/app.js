@@ -25,6 +25,13 @@ function createApp(cfg, db) {
     next();
   });
 
+  // www.dominio → dominio, conservando el alias y los parámetros (ej. www.driv.fyi/navidad → driv.fyi/navidad).
+  const publicHost = new URL(cfg.publicUrl).hostname;
+  app.use((req, res, next) => {
+    if (req.hostname === `www.${publicHost}`) return res.redirect(301, cfg.publicUrl + req.originalUrl);
+    next();
+  });
+
   app.get('/health', (req, res) => {
     db.prepare('SELECT 1').get();
     res.json({ ok: true });

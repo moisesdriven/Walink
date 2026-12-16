@@ -126,6 +126,11 @@ test('flujo completo: login, crear, redirigir, estadísticas', async (t) => {
   assert.equal((await req('/navidad', { auth: false })).status, 404);
   assert.equal((await req('/api/links', { method: 'POST', body: { phone: '987654321', slug: 'navidad' } })).status, 400);
 
+  // www redirige al dominio sin www, conservando el alias
+  res = await req('/navidad?utm_source=ig', { auth: false, headers: { 'X-Forwarded-Host': 'www.drvn.test' } });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get('location'), 'https://drvn.test/navidad?utm_source=ig');
+
   // Raíz y alias inexistente
   res = await req('/', { auth: false });
   assert.equal(res.headers.get('location'), 'https://driven.example');

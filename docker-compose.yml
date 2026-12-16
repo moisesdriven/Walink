@@ -17,7 +17,7 @@ services:
     labels: &traefik-labels
       traefik.enable: "true"
       traefik.docker.network: ${TRAEFIK_NETWORK}
-      traefik.http.routers.walink.rule: Host(`${WALINK_DOMAIN}`)
+      traefik.http.routers.walink.rule: Host(`${WALINK_DOMAIN}`) || Host(`www.${WALINK_DOMAIN}`)
       traefik.http.routers.walink.entrypoints: ${TRAEFIK_ENTRYPOINT}
       traefik.http.routers.walink.tls: "true"
       traefik.http.routers.walink.tls.certresolver: ${TRAEFIK_CERTRESOLVER}
