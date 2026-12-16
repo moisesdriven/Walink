@@ -7,7 +7,10 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# better-sqlite3 ya trae sus binarios para Linux: --ignore-scripts evita que npm intente compilarlo
+# (la imagen slim no tiene Python ni compilador). La línea siguiente comprueba que carga.
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force \
+ && node -e "new (require('better-sqlite3'))(':memory:')"
 COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
