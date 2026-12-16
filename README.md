@@ -1,6 +1,6 @@
 # Walink · Acortador de links de WhatsApp de Driven (v1)
 
-Acortador propio, sin anuncios ni páginas intermedias. Cada link corto (por ejemplo `drvn.pe/navidad`)
+Acortador propio, sin anuncios ni páginas intermedias. Cada link corto (por ejemplo `driv.fyi/navidad`)
 abre directo el chat de WhatsApp del número elegido con el mensaje ya escrito.
 
 - **Panel** en `/admin`: crear, editar, pausar y eliminar links, con vista previa del mensaje.
@@ -18,10 +18,10 @@ abre directo el chat de WhatsApp del número elegido con el mensaje ya escrito.
 1. Entra a `https://<dominio>/admin` con el usuario y la contraseña configurados.
 2. **+ Nuevo link** → número (para un celular de Perú bastan los 9 dígitos), mensaje y, si quieres, un alias.
 3. El link queda copiado. Para saber de qué anuncio viene cada clic, agrégale UTM:
-   `https://drvn.pe/navidad?utm_source=facebook&utm_campaign=navidad`
+   `https://driv.fyi/navidad?utm_source=facebook&utm_campaign=navidad`
 
 Reglas que conviene saber:
-- Los alias no distinguen mayúsculas: `drvn.pe/Navidad` y `drvn.pe/navidad` son el mismo link.
+- Los alias no distinguen mayúsculas: `driv.fyi/Navidad` y `driv.fyi/navidad` son el mismo link.
 - **Pausar** muestra la página "Este link ya no está disponible". Se puede volver a activar cuando quieras.
 - **Eliminar** apaga el link para siempre y su alias **no se puede volver a usar**. Así un QR ya impreso nunca termina en otro número.
 - Si cambias el número o el mensaje de un link, los QR ya impresos siguen sirviendo y llevan al dato nuevo.
@@ -43,7 +43,7 @@ En los VPS de Driven ya hay un proxy ocupando los puertos 80 y 443: Traefik en S
 Por eso `docker-compose.yml` **se engancha al Traefik que ya existe** y no levanta un proxy nuevo.
 
 ### 1. DNS
-Crea un registro `A` del dominio corto (por ejemplo `drvn.pe`) que apunte al IP del VPS elegido.
+Crea un registro `A` del dominio corto (por ejemplo `driv.fyi`) que apunte al IP del VPS elegido.
 
 ### 2. Código y configuración
 ```bash
@@ -108,7 +108,7 @@ Para que corra todos los días, agrégalo al cron (el ejemplo está dentro del s
 
 | Variable | Para qué sirve |
 |---|---|
-| `PUBLIC_URL` | URL pública del acortador, por ejemplo `https://drvn.pe` |
+| `PUBLIC_URL` | URL pública del acortador, por ejemplo `https://driv.fyi` |
 | `HOME_URL` | A dónde va quien entra a la raíz del dominio |
 | `ADMIN_USER` / `ADMIN_PASSWORD_HASH` | Acceso al panel (`ADMIN_PASSWORD` en texto plano solo para pruebas) |
 | `SESSION_SECRET` | Clave para firmar sesiones (mínimo 32 caracteres) |
