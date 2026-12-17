@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Walink · Panel</title>
+<title>Walink · Links</title>
 <link rel="stylesheet" href="/admin/styles.css">
 </head>
 <body>
@@ -32,9 +32,16 @@
 
   <main class="container">
     <div class="toolbar">
-      <h1>Links de WhatsApp</h1>
+      <div class="toolbar-title">
+        <h1>Links</h1>
+        <div class="tabs" id="type-filter" role="tablist">
+          <button class="tab active" data-type="" type="button">Todos</button>
+          <button class="tab" data-type="whatsapp" type="button">WhatsApp</button>
+          <button class="tab" data-type="url" type="button">Web</button>
+        </div>
+      </div>
       <div class="toolbar-actions">
-        <input id="search" type="search" placeholder="Buscar por nombre, alias, número o mensaje">
+        <input id="search" type="search" placeholder="Buscar por nombre, alias, número o dirección">
         <button class="btn primary" id="new-btn">+ Nuevo link</button>
       </div>
     </div>
@@ -47,11 +54,22 @@
 <dialog id="link-dialog">
   <form id="link-form" method="dialog" class="dialog-body">
     <h2 id="link-dialog-title">Nuevo link</h2>
+    <div class="segmented" id="type-picker" role="radiogroup" aria-label="Tipo de link">
+      <label><input type="radio" name="type" value="whatsapp" checked><span>WhatsApp</span></label>
+      <label><input type="radio" name="type" value="url"><span>Link web</span></label>
+    </div>
     <div class="grid">
       <div class="fields">
         <label>Nombre interno <small>(solo lo ve tu equipo)</small>
           <input name="title" maxlength="120" placeholder="Ej: Campaña Navidad · Facebook">
         </label>
+        <div class="only-url">
+          <label>Dirección de destino
+            <input name="destination" inputmode="url" autocomplete="off" maxlength="2048" placeholder="https://driven.pe/promo-navidad">
+            <small class="hint" id="url-hint"></small>
+          </label>
+        </div>
+        <div class="only-wa">
         <label>Número de WhatsApp
           <input name="phone" required inputmode="tel" placeholder="Ej: 987 654 321 o +51 987 654 321">
           <small class="hint" id="phone-hint"></small>
@@ -60,11 +78,20 @@
           <textarea name="message" rows="5" maxlength="1000" placeholder="Hola, vi su anuncio y quiero más información"></textarea>
           <small class="hint"><span id="msg-count">0</span>/1000</small>
         </label>
+        </div>
         <label>Alias del link <small>(opcional, si lo dejas vacío se genera uno)</small>
           <div class="slug-input"><span id="slug-prefix"></span><input name="slug" maxlength="64" placeholder="promo-navidad"></div>
         </label>
       </div>
-      <div class="preview">
+      <div class="preview only-url">
+        <div class="url-card">
+          <div class="url-card-row"><span class="url-card-label">Link corto</span><strong id="pv-short"></strong></div>
+          <div class="url-card-arrow">↓</div>
+          <div class="url-card-row"><span class="url-card-label">Lleva a</span><strong id="pv-domain">—</strong><span class="url-card-full" id="pv-full"></span></div>
+        </div>
+        <p class="muted small">Si compartes el link con <code>?utm_source=…</code>, esos parámetros también llegan al destino.</p>
+      </div>
+      <div class="preview only-wa">
         <div class="phone">
           <div class="phone-top">WhatsApp · <span id="pv-number"></span></div>
           <div class="phone-chat">

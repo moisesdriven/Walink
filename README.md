@@ -1,22 +1,28 @@
-# Walink · Acortador de links de WhatsApp de Driven (v1)
+# Walink · Acortador de links de Driven
 
-Acortador propio, sin anuncios ni páginas intermedias. Cada link corto (por ejemplo `driv.fyi/navidad`)
-abre directo el chat de WhatsApp del número elegido con el mensaje ya escrito.
+Acortador propio, sin anuncios ni páginas intermedias, con el dominio de Driven (`driv.fyi`).
+Tiene dos tipos de link:
 
-- **Panel** en `/admin`: crear, editar, pausar y eliminar links, con vista previa del mensaje.
-- **Redirección directa** (302) a `https://wa.me/<número>?text=<mensaje>`.
+- **WhatsApp (módulo 1):** `driv.fyi/ventas` abre directo el chat del número elegido con el mensaje ya escrito.
+- **Link web (módulo 2):** `driv.fyi/navidad` lleva a cualquier dirección (landing, tienda, formulario, video, etc.).
+
+Para los dos:
+- **Panel** en `/admin` para crear, editar, pausar y eliminar links, con filtros por tipo y vista previa.
+- **Redirección directa** (302).
 - **QR** de cada link en PNG o SVG. Sus escaneos se registran aparte, con la fuente `qr`.
 - **Estadísticas** por link: clics por día, personas únicas, fuente (UTM o sitio de origen), campaña, dispositivo y sistema.
-- **Vista previa con la marca** cuando el link se comparte en WhatsApp o Facebook. Los robots de vista previa no cuentan como clic.
 - **Privacidad:** no se guarda el IP. Para contar personas únicas se usa un identificador anónimo que cambia cada día.
 
-> v2 (módulo de páginas web): la tabla `links` ya trae `type` y `target_url`, y `resolveTarget()` en
-> `src/links.js` es el único lugar que decide a dónde redirige cada tipo de link.
+Cómo trata cada tipo:
+- **Vista previa al compartir:** en los links de WhatsApp, los robots de WhatsApp y Facebook ven una vista previa con la marca Driven. En los links web, el robot sigue la redirección y muestra la imagen y el título de la página de destino. En ningún caso cuentan como clic.
+- **UTM:** en los links web, los parámetros del link corto (ej. `?utm_source=facebook`) **pasan al destino**, así Google Analytics también los ve. Si el destino ya tiene ese parámetro, se respeta el del destino.
+- **Seguridad del destino:** solo se aceptan `http` y `https` (nunca `javascript:` ni `data:`). Tampoco se aceptan direcciones con usuario y contraseña ni que apunten al propio acortador.
+- **Tipo fijo:** el tipo se elige al crear el link y no se puede cambiar después. El destino, el número y el mensaje sí se pueden editar.
 
 ## Cómo se usa
 
 1. Entra a `https://<dominio>/admin` con el usuario y la contraseña configurados.
-2. **+ Nuevo link** → número (para un celular de Perú bastan los 9 dígitos), mensaje y, si quieres, un alias.
+2. **+ Nuevo link** → elige **WhatsApp** (número y mensaje; para un celular de Perú bastan los 9 dígitos) o **Link web** (la dirección de destino; si no tiene `https://`, se agrega sola). El alias es opcional.
 3. El link queda copiado. Para saber de qué anuncio viene cada clic, agrégale UTM:
    `https://driv.fyi/navidad?utm_source=facebook&utm_campaign=navidad`
 
@@ -24,7 +30,7 @@ Reglas que conviene saber:
 - Los alias no distinguen mayúsculas: `driv.fyi/Navidad` y `driv.fyi/navidad` son el mismo link.
 - **Pausar** muestra la página "Este link ya no está disponible". Se puede volver a activar cuando quieras.
 - **Eliminar** apaga el link para siempre y su alias **no se puede volver a usar**. Así un QR ya impreso nunca termina en otro número.
-- Si cambias el número o el mensaje de un link, los QR ya impresos siguen sirviendo y llevan al dato nuevo.
+- Si cambias el número, el mensaje o el destino de un link, los QR ya impresos siguen sirviendo y llevan al dato nuevo.
 
 ## Desarrollo local
 
@@ -125,6 +131,7 @@ src/
   app.js         rutas: redirección pública, API y panel
   links.js       lógica de links, clics y estadísticas
   whatsapp.js    normalización de números y armado del link wa.me
+  weburl.js      validación del destino de los links web y reenvío de UTM
   slug.js        alias aleatorios y validación
   auth.js        sesión firmada, hash de contraseña, límite de intentos
   ua.js          detección de robots de vista previa y dispositivos

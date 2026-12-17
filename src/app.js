@@ -5,6 +5,7 @@ const QRCode = require('qrcode');
 const { createAuth, createRateLimiter } = require('./auth');
 const { createLinkService, ValidationError } = require('./links');
 const { isPreviewBot } = require('./ua');
+const { forwardQuery } = require('./weburl');
 const views = require('./views');
 
 function createApp(cfg, db) {
@@ -86,7 +87,7 @@ function createApp(cfg, db) {
   api.get('/me', auth.requireAuth, (req, res) => res.json({ user: req.user }));
 
   api.get('/links', auth.requireAuth, (req, res) => {
-    res.json({ links: links.list({ search: req.query.q }) });
+    res.json({ links: links.list({ search: req.query.q, type: req.query.type }) });
   });
 
   api.post('/links', auth.requireAuth, (req, res) => {
@@ -160,9 +161,18 @@ function createApp(cfg, db) {
     if (!link.active) {
       return res.status(410).type('html').send(views.inactivePage(cfg.brand, cfg.homeUrl));
     }
-    const target = links.resolveTarget(link);
+    let target = links.resolveTarget(link);
     const ua = req.get('user-agent') || '';
-    if (isPreviewBot(ua)) {
+    const bot = isPreviewBot(ua);
+    if (link.type === 'url') {
+      try {
+        target = forwardQuery(target, req.query);
+      } catch {
+        /* si el destino guardado no se puede leer, se usa tal cual */
+      }
+      // Los robots siguen la redirección: así la vista previa muestra la imagen y el título del destino.
+      if (bot) return res.redirect(302, target);
+    } else if (bot) {
       return res.type('html').send(views.previewPage(cfg.brand, {
         url: `${cfg.publicUrl}/${link.slug}`,
         title: cfg.brand.previewTitle,

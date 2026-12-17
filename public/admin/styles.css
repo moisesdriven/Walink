@@ -150,3 +150,24 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
   .toolbar-actions { min-width: 0; width: 100%; }
   .toolbar-actions input { max-width: none; }
 }
+
+/* Módulo 2: tipos de link */
+.toolbar-title { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.tabs { display: inline-flex; background: #eef0f3; border-radius: 10px; padding: 3px; }
+.tab { border: none; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.segmented { display: inline-flex; background: #eef0f3; border-radius: 10px; padding: 3px; margin-bottom: 18px; }
+.segmented label { margin: 0; font-weight: 600; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: block; padding: 7px 16px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.segmented input:checked + span { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.segmented input:focus-visible + span { outline: 2px solid var(--brand); }
+#link-form[data-mode="whatsapp"] .only-url, #link-form[data-mode="url"] .only-wa { display: none; }
+.url-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #fafbfc; }
+.url-card-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.url-card-row strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.url-card-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+.url-card-full { font-size: 13px; color: var(--muted); word-break: break-all; }
+.url-card-arrow { color: var(--muted); font-size: 18px; margin: 8px 0; }
+.badge.type { background: #f1f5f9; color: #334155; }

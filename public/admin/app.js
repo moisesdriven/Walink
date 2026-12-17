@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (sel) => document.querySelector(sel);
-const state = { config: null, links: [], editing: null, detail: null };
+const state = { config: null, links: [], editing: null, detail: null, typeFilter: '' };
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -115,8 +115,12 @@ $('#logout-btn').addEventListener('click', async () => {
 // ---------- Lista ----------
 async function loadLinks() {
   try {
+    const params = new URLSearchParams();
     const q = $('#search').value.trim();
-    const { links } = await api(`/links${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+    if (q) params.set('q', q);
+    if (state.typeFilter) params.set('type', state.typeFilter);
+    const qs = params.toString();
+    const { links } = await api(`/links${qs ? `?${qs}` : ''}`);
     state.links = links;
     renderLinks();
   } catch (e) { toast(e.message); }
@@ -124,16 +128,19 @@ async function loadLinks() {
 
 function renderLinks() {
   const box = $('#links');
-  $('#empty').hidden = state.links.length > 0 || $('#search').value.trim() !== '';
+  $('#empty').hidden = state.links.length > 0 || $('#search').value.trim() !== '' || state.typeFilter !== '';
   box.innerHTML = state.links.map((l) => `
     <div class="link-row ${l.active ? '' : 'inactive'}" data-id="${l.id}">
       <div class="link-main">
         <div class="link-title">
           ${esc(l.title || l.slug)}
+          <span class="badge type">${l.type === 'url' ? 'Web' : 'WhatsApp'}</span>
           <span class="badge ${l.active ? '' : 'off'}">${l.active ? 'Activo' : 'Pausado'}</span>
         </div>
         <a class="link-short" href="${esc(l.shortUrl)}" target="_blank" rel="noopener">${esc(l.shortUrl.replace(/^https?:\/\//, ''))}</a>
-        <div class="link-meta">${esc(formatPhone(l.phone))}${l.message ? ' · “' + esc(l.message) + '”' : ''}</div>
+        <div class="link-meta">${l.type === 'url'
+          ? '→ ' + esc(l.destination)
+          : esc(formatPhone(l.phone)) + (l.message ? ' · “' + esc(l.message) + '”' : '')}</div>
       </div>
       <div class="link-side">
         <div class="clicks">${l.clicks}<small>clics</small></div>
@@ -170,6 +177,14 @@ $('#links').addEventListener('click', async (e) => {
   } catch (ex) { toast(ex.message); }
 });
 
+$('#type-filter').addEventListener('click', (e) => {
+  const tab = e.target.closest('.tab');
+  if (!tab) return;
+  state.typeFilter = tab.dataset.type;
+  document.querySelectorAll('#type-filter .tab').forEach((t) => t.classList.toggle('active', t === tab));
+  loadLinks();
+});
+
 let searchTimer;
 $('#search').addEventListener('input', () => {
   clearTimeout(searchTimer);
@@ -179,26 +194,75 @@ $('#search').addEventListener('input', () => {
 // ---------- Crear / editar ----------
 const form = $('#link-form');
 
+function currentType() {
+  return state.editing ? state.editing.type : form.querySelector('input[name=type]:checked').value;
+}
+
+function setMode(type) {
+  form.dataset.mode = type;
+  form.phone.required = type === 'whatsapp';
+  form.destination.required = type === 'url';
+}
+
 function openEditor(link = null) {
   state.editing = link;
   form.reset();
   $('#link-error').hidden = true;
   $('#link-dialog-title').textContent = link ? 'Editar link' : 'Nuevo link';
   $('#link-submit').textContent = link ? 'Guardar cambios' : 'Crear link';
+  const defaultType = state.typeFilter || 'whatsapp';
+  form.querySelector(`input[name=type][value="${link ? link.type : defaultType}"]`).checked = true;
+  // El tipo se elige al crear; un link ya creado no cambia de tipo.
+  $('#type-picker').hidden = !!link;
   if (link) {
     form.title.value = link.title;
-    form.phone.value = link.phone;
-    form.message.value = link.message;
     form.slug.value = link.slug;
+    if (link.type === 'url') form.destination.value = link.destination || '';
+    else {
+      form.phone.value = link.phone;
+      form.message.value = link.message;
+    }
   }
+  setMode(currentType());
   updatePreview();
   $('#link-dialog').showModal();
-  form.phone.focus();
+  (currentType() === 'url' ? form.destination : form.phone).focus();
 }
 
 $('#new-btn').addEventListener('click', () => openEditor());
 
+// Misma regla que el servidor: sin protocolo se asume https://, y solo se aceptan http y https.
+function parseDestination(value) {
+  let raw = String(value || '').trim();
+  if (!raw) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = `https://${raw}`;
+  try {
+    const u = new URL(raw);
+    if (!['http:', 'https:'].includes(u.protocol) || !u.hostname.includes('.')) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
 function updatePreview() {
+  const slug = form.slug.value.trim().toLowerCase();
+  $('#pv-short').textContent = `${state.config.publicUrl.replace(/^https?:\/\//, '')}/${slug || '…'}`;
+  const dest = parseDestination(form.destination.value);
+  const urlHint = $('#url-hint');
+  if (!form.destination.value.trim()) {
+    urlHint.textContent = 'Pega la dirección completa. Si no tiene https://, se agrega sola.';
+    urlHint.className = 'hint';
+  } else if (dest) {
+    urlHint.textContent = `Llevará a ${dest.hostname}`;
+    urlHint.className = 'hint ok';
+  } else {
+    urlHint.textContent = 'Dirección no válida';
+    urlHint.className = 'hint bad';
+  }
+  $('#pv-domain').textContent = dest ? dest.hostname.replace(/^www\./, '') : '—';
+  $('#pv-full').textContent = dest ? dest.toString() : '';
+
   const phone = normalizePhone(form.phone.value);
   const hint = $('#phone-hint');
   if (!form.phone.value.trim()) {
@@ -220,15 +284,25 @@ function updatePreview() {
 }
 
 form.addEventListener('input', updatePreview);
+form.addEventListener('change', (e) => {
+  if (e.target.name === 'type') {
+    setMode(e.target.value);
+    $('#link-error').hidden = true;
+    (e.target.value === 'url' ? form.destination : form.phone).focus();
+  }
+});
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const type = currentType();
   const body = {
     title: form.title.value,
-    phone: form.phone.value,
-    message: form.message.value,
     slug: form.slug.value.trim() || undefined,
+    ...(type === 'url'
+      ? { destination: form.destination.value }
+      : { phone: form.phone.value, message: form.message.value }),
   };
+  if (!state.editing) body.type = type;
   const btn = $('#link-submit');
   btn.disabled = true;
   try {

@@ -4,7 +4,7 @@ const path = require('node:path');
 const Database = require('better-sqlite3');
 
 const MIGRATIONS = [
-  // v1: links de WhatsApp. `type` y `target_url` quedan listos para el módulo de páginas web (v2).
+  // v1: tabla de links. `type` = whatsapp (módulo 1) o url (módulo 2, usa `target_url`).
   `
   CREATE TABLE links (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

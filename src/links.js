@@ -3,6 +3,9 @@ const crypto = require('node:crypto');
 const { normalizePhone, buildWhatsAppUrl } = require('./whatsapp');
 const { normalizeSlug, validateSlug, randomSlug } = require('./slug');
 const { parseDevice } = require('./ua');
+const { normalizeTargetUrl } = require('./weburl');
+
+const TYPES = ['whatsapp', 'url'];
 
 const MAX_MESSAGE = 1000;
 const MAX_TITLE = 120;
@@ -13,8 +16,8 @@ function createLinkService(db, cfg) {
   const q = {
     bySlug: db.prepare('SELECT * FROM links WHERE slug = ?'),
     byId: db.prepare('SELECT * FROM links WHERE id = ? AND deleted_at IS NULL'),
-    insert: db.prepare(`INSERT INTO links (slug, type, title, phone, message, created_by)
-                        VALUES (@slug, 'whatsapp', @title, @phone, @message, @created_by)`),
+    insert: db.prepare(`INSERT INTO links (slug, type, title, phone, message, target_url, created_by)
+                        VALUES (@slug, @type, @title, @phone, @message, @target_url, @created_by)`),
     insertClick: db.prepare(`INSERT INTO clicks (link_id, device, os, referer_host, utm_source, utm_medium, utm_campaign, visitor)
                              VALUES (@link_id, @device, @os, @referer_host, @utm_source, @utm_medium, @utm_campaign, @visitor)`),
   };
@@ -28,6 +31,7 @@ function createLinkService(db, cfg) {
       title: row.title,
       phone: row.phone,
       message: row.message,
+      destination: row.type === 'url' ? row.target_url : undefined,
       active: !!row.active,
       shortUrl: `${cfg.publicUrl}/${row.slug}`,
       targetUrl: resolveTarget(row),
@@ -39,20 +43,29 @@ function createLinkService(db, cfg) {
     };
   }
 
-  // Punto único para saber a dónde manda cada tipo de link (v2 agregará 'web').
+  const publicHost = new URL(cfg.publicUrl).hostname;
+
+  // Punto único para saber a dónde manda cada tipo de link.
   function resolveTarget(row) {
     if (row.type === 'whatsapp') return buildWhatsAppUrl(row.phone, row.message);
     return row.target_url || null;
   }
 
-  function cleanFields(input, { partial }) {
+  function cleanFields(input, { partial, type }) {
     const out = {};
-    if (!partial || input.phone !== undefined) {
+    if (type === 'url') {
+      if (!partial || input.destination !== undefined) {
+        const r = normalizeTargetUrl(input.destination, publicHost);
+        if (r.error) throw new ValidationError(r.error);
+        out.target_url = r.url;
+      }
+    }
+    if (type === 'whatsapp' && (!partial || input.phone !== undefined)) {
       const phone = normalizePhone(input.phone, cfg.defaultCountryCode);
       if (!phone) throw new ValidationError('El número de WhatsApp no es válido. Usa el formato con código de país, por ejemplo 51987654321.');
       out.phone = phone;
     }
-    if (!partial || input.message !== undefined) {
+    if (type === 'whatsapp' && (!partial || input.message !== undefined)) {
       const message = String(input.message ?? '').replace(/\r\n/g, '\n').trim();
       if (message.length > MAX_MESSAGE) throw new ValidationError(`El mensaje no puede pasar de ${MAX_MESSAGE} caracteres.`);
       out.message = message;
@@ -79,7 +92,9 @@ function createLinkService(db, cfg) {
   }
 
   function create(input, user) {
-    const f = cleanFields(input, { partial: false });
+    const type = input.type === undefined ? 'whatsapp' : input.type;
+    if (!TYPES.includes(type)) throw new ValidationError('Tipo de link no válido.');
+    const f = { phone: null, message: '', target_url: null, ...cleanFields(input, { partial: false, type }), type };
     if (f.slug) {
       if (slugTaken(f.slug)) throw new ValidationError(`El alias "${f.slug}" ya está en uso.`);
     } else {
@@ -96,7 +111,10 @@ function createLinkService(db, cfg) {
   function update(id, input) {
     const existing = q.byId.get(id);
     if (!existing) return null;
-    const f = cleanFields(input, { partial: true });
+    if (input.type !== undefined && input.type !== existing.type) {
+      throw new ValidationError('No se puede cambiar el tipo de un link ya creado. Crea uno nuevo.');
+    }
+    const f = cleanFields(input, { partial: true, type: existing.type });
     if (f.slug && f.slug !== existing.slug && slugTaken(f.slug, id)) {
       throw new ValidationError(`El alias "${f.slug}" ya está en uso.`);
     }
@@ -123,15 +141,17 @@ function createLinkService(db, cfg) {
     return toDto(row);
   }
 
-  function list({ search } = {}) {
+  function list({ search, type } = {}) {
     const term = search ? `%${String(search).toLowerCase()}%` : null;
+    const t = TYPES.includes(type) ? type : null;
     const rows = db.prepare(`
       SELECT l.*, COUNT(c.id) AS clicks, MAX(c.ts) AS last_click_at
       FROM links l LEFT JOIN clicks c ON c.link_id = l.id
       WHERE l.deleted_at IS NULL
+        AND (@t IS NULL OR l.type = @t)
         AND (@term IS NULL OR lower(l.slug) LIKE @term OR lower(l.title) LIKE @term
-             OR l.phone LIKE @term OR lower(l.message) LIKE @term)
-      GROUP BY l.id ORDER BY l.created_at DESC, l.id DESC`).all({ term });
+             OR l.phone LIKE @term OR lower(l.message) LIKE @term OR lower(l.target_url) LIKE @term)
+      GROUP BY l.id ORDER BY l.created_at DESC, l.id DESC`).all({ term, t });
     return rows.map(toDto);
   }
 
@@ -191,4 +211,4 @@ function createLinkService(db, cfg) {
   return { create, update, remove, get, list, findForRedirect, recordClick, stats, resolveTarget };
 }
 
-module.exports = { createLinkService, ValidationError };
+module.exports = { createLinkService, ValidationError, TYPES };
